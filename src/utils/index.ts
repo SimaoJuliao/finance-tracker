@@ -26,6 +26,24 @@ export const getCurrentMonthYear = (): { month: number; year: number } => {
 
 export const todayISO = (): string => new Date().toISOString().slice(0, 10);
 
+/** Sentinel used by the month/year filters to mean "no restriction". */
+export const ALL = 0;
+
+/**
+ * Inclusive list of years, newest first, spanning the recorded data and always
+ * covering the current year and the next one — so a year is never missing from
+ * a filter, neither an old one with data nor the one that is about to start.
+ */
+export const buildYearRange = (earliest?: string | null, latest?: string | null): number[] => {
+  const current = new Date().getFullYear();
+  const bounds = [earliest, latest]
+    .map((d) => (d ? Number(String(d).slice(0, 4)) : NaN))
+    .filter((y) => Number.isFinite(y));
+  const min = Math.min(current, ...bounds);
+  const max = Math.max(current + 1, ...bounds);
+  return Array.from({ length: max - min + 1 }, (_, i) => max - i);
+};
+
 /** Parse a user-typed amount, accepting both ',' and '.' as the decimal separator. */
 export const parseAmount = (value: string): number => {
   const n = Number(String(value).trim().replace(',', '.'));

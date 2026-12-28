@@ -3,14 +3,17 @@ import { persist } from 'zustand/middleware';
 import * as incomeService from '../services/incomeService';
 import { useAuthStore } from './useAuthStore';
 import type { Income, IncomeFilters, NewIncome } from '../types';
-import { getCurrentMonthYear } from '../utils';
+import { buildYearRange, getCurrentMonthYear } from '../utils';
 
 interface IncomeState {
   incomes: Income[];
+  /** Years offered in the year filter, derived from the recorded data. */
+  years: number[];
   filters: IncomeFilters;
   loading: boolean;
   error: string | null;
   fetchIncomes: () => Promise<void>;
+  fetchYears: () => Promise<void>;
   addIncome: (income: NewIncome) => Promise<void>;
   bulkAddIncomes: (incomes: (NewIncome & { user_id: string })[]) => Promise<void>;
   updateIncome: (id: string, updates: Partial<NewIncome>) => Promise<void>;
@@ -26,6 +29,8 @@ export const useIncomeStore = create<IncomeState>()(
   persist(
     (set, get) => ({
       incomes: [],
+      // Starts with this year and the next, so both are listed even if fetchYears fails.
+      years: buildYearRange(),
       filters: { month, year, excludedCategoryIds: [], search: '' },
       loading: false,
       error: null,
@@ -37,6 +42,14 @@ export const useIncomeStore = create<IncomeState>()(
           set({ incomes: data, loading: false });
         } catch (err) {
           set({ error: (err as { message: string }).message, loading: false });
+        }
+      },
+
+      fetchYears: async () => {
+        try {
+          set({ years: await incomeService.fetchIncomeYears() });
+        } catch {
+          // Non-critical: the list keeps this year and the next.
         }
       },
 

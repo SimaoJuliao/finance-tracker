@@ -1,22 +1,33 @@
 import { supabase } from '../lib/supabase';
+import { fetchAllRows } from '../lib/fetchAllRows';
+
+type AnalysisRow = { date: string; amount: number };
+
+const fetchRows = async (
+  table: 'expenses' | 'incomes',
+  startDate: string,
+  endDate: string
+): Promise<AnalysisRow[]> => {
+  const rows = await fetchAllRows<AnalysisRow>((from, to) =>
+    supabase
+      .from(table)
+      .select('date, amount')
+      .gte('date', startDate)
+      .lte('date', endDate)
+      .order('date')
+      .order('id')
+      .range(from, to)
+  );
+  return rows.map((r) => ({ date: r.date, amount: Number(r.amount) }));
+};
 
 export async function fetchAnalysisData(
   startDate: string,
   endDate: string
-): Promise<{
-  expenses: { date: string; amount: number }[];
-  incomes: { date: string; amount: number }[];
-}> {
-  const [expResult, incResult] = await Promise.all([
-    supabase.from('expenses').select('date, amount').gte('date', startDate).lte('date', endDate),
-    supabase.from('incomes').select('date, amount').gte('date', startDate).lte('date', endDate),
+): Promise<{ expenses: AnalysisRow[]; incomes: AnalysisRow[] }> {
+  const [expenses, incomes] = await Promise.all([
+    fetchRows('expenses', startDate, endDate),
+    fetchRows('incomes', startDate, endDate),
   ]);
-
-  if (expResult.error) throw expResult.error;
-  if (incResult.error) throw incResult.error;
-
-  return {
-    expenses: (expResult.data ?? []).map((r) => ({ date: r.date as string, amount: Number(r.amount) })),
-    incomes:  (incResult.data ?? []).map((r) => ({ date: r.date as string, amount: Number(r.amount) })),
-  };
+  return { expenses, incomes };
 }

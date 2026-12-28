@@ -14,11 +14,11 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { useInvestmentTransactionsPage, YEARS, MONTHS } from './InvestmentTransactionsPage.helper';
+import { useInvestmentTransactionsPage, MONTHS } from './InvestmentTransactionsPage.helper';
 
 export const InvestmentTransactionsPage = () => {
   const {
-    platforms, platformById, currencies,
+    platforms, platformById, currencies, yearOptions,
     pageItems, page, totalPages, setPage, count,
     platformId, setPlatformId, currency, setCurrency, type, setType,
     month, setMonth, year, setYear, resetFilters, hasActiveFilters,
@@ -92,7 +92,7 @@ export const InvestmentTransactionsPage = () => {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="0">{t('investments.allYears')}</SelectItem>
-                  {YEARS.map((y) => (<SelectItem key={y} value={String(y)}>{y}</SelectItem>))}
+                  {yearOptions.map((y) => (<SelectItem key={y} value={String(y)}>{y}</SelectItem>))}
                 </SelectContent>
               </Select>
             </div>

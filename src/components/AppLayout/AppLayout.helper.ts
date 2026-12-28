@@ -13,6 +13,7 @@ import { useIncomeStore } from '../../store/useIncomeStore';
 import { useRecurringExpenseStore } from '../../store/useRecurringExpenseStore';
 import { useRecurringIncomeStore } from '../../store/useRecurringIncomeStore';
 import { useTranslation } from '../../i18n';
+import { ALL } from '../../utils';
 
 const PENDING_GROUP_KEY = '_pendingGroupSetup';
 
@@ -84,9 +85,10 @@ export const useAppLayout = () => {
     fetchIncomes();
   }, [user, fetchGroupData, setupGroupAccount, seedDefaultCategories, seedDefaultIncomeCategories, seedDefaultPlatforms, fetchRecurringExp, fetchRecurringInc, fetchExpenses, fetchIncomes]);
 
-  const expMonthPrefix = expFilters.month === 0 ? null
+  // Recurring items belong to one concrete month, so "all" filters have none pending.
+  const expMonthPrefix = expFilters.month === ALL || expFilters.year === ALL ? null
     : `${expFilters.year}-${String(expFilters.month).padStart(2, '0')}`;
-  const incMonthPrefix = incFilters.month === 0 ? null
+  const incMonthPrefix = incFilters.month === ALL || incFilters.year === ALL ? null
     : `${incFilters.year}-${String(incFilters.month).padStart(2, '0')}`;
 
   const pendingExpenses = useMemo(() => {

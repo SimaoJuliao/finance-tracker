@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useInvestmentStore } from '../../store/useInvestmentStore';
 import { useTranslation } from '../../i18n';
+import { buildYearRange } from '../../utils';
 import type { InvestmentFlow } from '../../types';
 
-export const YEARS = Array.from({ length: 3 }, (_, i) => new Date().getFullYear() - i);
 export const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const PAGE_SIZE = 25;
 
@@ -27,6 +27,18 @@ export const useInvestmentTransactionsPage = () => {
 
   const platformById = useMemo(() => new Map(platforms.map((p) => [p.id, p])), [platforms]);
   const currencies = useMemo(() => [...new Set(flows.map((f) => f.currency))].sort(), [flows]);
+
+  /** Years spanned by the movements, always including this year and the next. */
+  const yearOptions = useMemo(() => {
+    let oldest: string | undefined;
+    let newest: string | undefined;
+    for (const f of flows) {
+      const d = String(f.date);
+      if (!oldest || d < oldest) oldest = d;
+      if (!newest || d > newest) newest = d;
+    }
+    return buildYearRange(oldest, newest);
+  }, [flows]);
 
   const filtered = useMemo(() => {
     return flows.filter((f) => {
@@ -65,7 +77,7 @@ export const useInvestmentTransactionsPage = () => {
   };
 
   return {
-    platforms, platformById, currencies,
+    platforms, platformById, currencies, yearOptions,
     filtered, pageItems, page: safePage, totalPages, setPage, count: filtered.length,
     platformId, setPlatformId, currency, setCurrency, type, setType,
     month, setMonth, year, setYear, resetFilters, hasActiveFilters,

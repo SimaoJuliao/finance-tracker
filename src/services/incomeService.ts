@@ -1,27 +1,46 @@
 import { supabase } from '../lib/supabase';
-import { getDaysInMonth } from '../utils';
+import { fetchAllRows } from '../lib/fetchAllRows';
+import { getDaysInMonth, buildYearRange, ALL } from '../utils';
 import type { Income, NewIncome, IncomeFilters } from '../types';
 
-export async function fetchIncomes(filters: IncomeFilters): Promise<Income[]> {
-  const startDate = filters.month === 0
-    ? `${filters.year}-01-01`
-    : `${filters.year}-${String(filters.month).padStart(2, '0')}-01`;
-  const endDate = filters.month === 0
-    ? `${filters.year}-12-31`
-    : `${filters.year}-${String(filters.month).padStart(2, '0')}-${String(getDaysInMonth(filters.year, filters.month)).padStart(2, '0')}`;
+/**
+ * Date bounds for a filter, or null for "all years" — in which case the month
+ * filter is applied client-side (see IncomePage.helper).
+ */
+const dateBounds = (filters: IncomeFilters): { start: string; end: string } | null => {
+  if (filters.year === ALL) return null;
+  if (filters.month === ALL) {
+    return { start: `${filters.year}-01-01`, end: `${filters.year}-12-31` };
+  }
+  const mm = String(filters.month).padStart(2, '0');
+  const dd = String(getDaysInMonth(filters.year, filters.month)).padStart(2, '0');
+  return { start: `${filters.year}-${mm}-01`, end: `${filters.year}-${mm}-${dd}` };
+};
 
-  const query = supabase
-    .from('incomes')
-    .select('*, income_category:income_categories(*)')
-    .gte('date', startDate)
-    .lte('date', endDate)
-    .order('date', { ascending: false });
+export async function fetchIncomes(filters: IncomeFilters): Promise<Income[]> {
+  const bounds = dateBounds(filters);
 
   // Category exclusion is applied client-side (see IncomePage), so the query
   // always returns the full month/year range.
-  const { data, error } = await query;
-  if (error) throw error;
-  return (data ?? []) as Income[];
+  return fetchAllRows<Income>((from, to) => {
+    let query = supabase.from('incomes').select('*, income_category:income_categories(*)');
+    if (bounds) query = query.gte('date', bounds.start).lte('date', bounds.end);
+    return query
+      .order('date', { ascending: false })
+      .order('id')
+      .range(from, to);
+  });
+}
+
+/** Years to offer in the year filter, derived from the oldest/newest income. */
+export async function fetchIncomeYears(): Promise<number[]> {
+  const [oldest, newest] = await Promise.all([
+    supabase.from('incomes').select('date').order('date', { ascending: true }).limit(1),
+    supabase.from('incomes').select('date').order('date', { ascending: false }).limit(1),
+  ]);
+  if (oldest.error) throw oldest.error;
+  if (newest.error) throw newest.error;
+  return buildYearRange(oldest.data?.[0]?.date, newest.data?.[0]?.date);
 }
 
 export async function insertIncome(income: NewIncome & { user_id: string }): Promise<Income> {
