@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { fetchAllRows } from '../lib/fetchAllRows';
 import { getDaysInMonth, buildYearRange, ALL } from '../utils';
 import type { Income, NewIncome, IncomeFilters } from '../types';
 
@@ -17,19 +18,18 @@ const dateBounds = (filters: IncomeFilters): { start: string; end: string } | nu
 };
 
 export async function fetchIncomes(filters: IncomeFilters): Promise<Income[]> {
-  let query = supabase
-    .from('incomes')
-    .select('*, income_category:income_categories(*)')
-    .order('date', { ascending: false });
-
   const bounds = dateBounds(filters);
-  if (bounds) query = query.gte('date', bounds.start).lte('date', bounds.end);
 
   // Category exclusion is applied client-side (see IncomePage), so the query
   // always returns the full month/year range.
-  const { data, error } = await query;
-  if (error) throw error;
-  return (data ?? []) as Income[];
+  return fetchAllRows<Income>((from, to) => {
+    let query = supabase.from('incomes').select('*, income_category:income_categories(*)');
+    if (bounds) query = query.gte('date', bounds.start).lte('date', bounds.end);
+    return query
+      .order('date', { ascending: false })
+      .order('id')
+      .range(from, to);
+  });
 }
 
 /** Years to offer in the year filter, derived from the oldest/newest income. */
