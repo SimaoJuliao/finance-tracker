@@ -19,19 +19,19 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { CategoryFilterDropdown } from '../../components/CategoryFilterDropdown';
-import { useIncomePage, YEARS, MONTHS } from './IncomePage.helper';
+import { useIncomePage, MONTHS } from './IncomePage.helper';
 
 export const IncomePage = () => {
   const formatCurrency = useFormatCurrency();
   const {
     filtered, loading, filters, setFilters,
-    incomeCategories,
+    incomeCategories, yearOptions,
     toggleCategoryFilter, showAllCategories, hideAllCategories,
     deleteId, setDeleteId, deleting,
     editIncome, setEditIncome,
     addModalOpen, setAddModalOpen,
     applying, pendingRecurring,
-    monthName, total,
+    monthName, periodLabel, total,
     handleDelete, handleExport, handleApplyRecurring,
     t,
   } = useIncomePage();
@@ -42,7 +42,7 @@ export const IncomePage = () => {
         <div>
           <h1 className="text-2xl font-bold">{t('income.title')}</h1>
           <p className="text-muted-foreground mt-1">
-            {filters.month === 0 ? filters.year : `${monthName} ${filters.year}`}
+            {periodLabel}
             {filtered.length > 0 && ` · ${t('income.transactionCount', { count: filtered.length })}`}
           </p>
         </div>
@@ -117,7 +117,8 @@ export const IncomePage = () => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {YEARS.map((y) => (
+                  <SelectItem value="0">{t('income.allYears')}</SelectItem>
+                  {yearOptions.map((y) => (
                     <SelectItem key={y} value={String(y)}>{y}</SelectItem>
                   ))}
                 </SelectContent>
@@ -161,9 +162,7 @@ export const IncomePage = () => {
           message={
             filters.search || filters.excludedCategoryIds.length > 0
               ? t('income.noIncomeFiltered')
-              : filters.month === 0
-              ? t('income.noIncomeYear', { year: filters.year })
-              : t('income.noIncomeMonth', { month: monthName, year: filters.year })
+              : t('income.noIncomePeriod', { period: periodLabel })
           }
           action={
             incomeCategories.length === 0 ? (

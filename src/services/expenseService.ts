@@ -1,27 +1,46 @@
 import { supabase } from '../lib/supabase';
-import { getDaysInMonth } from '../utils';
+import { getDaysInMonth, buildYearRange, ALL } from '../utils';
 import type { Expense, NewExpense, ExpenseFilters } from '../types';
 
-export async function fetchExpenses(filters: ExpenseFilters): Promise<Expense[]> {
-  const startDate = filters.month === 0
-    ? `${filters.year}-01-01`
-    : `${filters.year}-${String(filters.month).padStart(2, '0')}-01`;
-  const endDate = filters.month === 0
-    ? `${filters.year}-12-31`
-    : `${filters.year}-${String(filters.month).padStart(2, '0')}-${String(getDaysInMonth(filters.year, filters.month)).padStart(2, '0')}`;
+/**
+ * Date bounds for a filter, or null for "all years" — in which case the month
+ * filter is applied client-side (see ExpensesPage.helper).
+ */
+const dateBounds = (filters: ExpenseFilters): { start: string; end: string } | null => {
+  if (filters.year === ALL) return null;
+  if (filters.month === ALL) {
+    return { start: `${filters.year}-01-01`, end: `${filters.year}-12-31` };
+  }
+  const mm = String(filters.month).padStart(2, '0');
+  const dd = String(getDaysInMonth(filters.year, filters.month)).padStart(2, '0');
+  return { start: `${filters.year}-${mm}-01`, end: `${filters.year}-${mm}-${dd}` };
+};
 
-  const query = supabase
+export async function fetchExpenses(filters: ExpenseFilters): Promise<Expense[]> {
+  let query = supabase
     .from('expenses')
     .select('*, category:categories(*)')
-    .gte('date', startDate)
-    .lte('date', endDate)
     .order('date', { ascending: false });
+
+  const bounds = dateBounds(filters);
+  if (bounds) query = query.gte('date', bounds.start).lte('date', bounds.end);
 
   // Category exclusion is applied client-side (see ExpensesPage), so the query
   // always returns the full month/year range.
   const { data, error } = await query;
   if (error) throw error;
   return (data ?? []) as Expense[];
+}
+
+/** Years to offer in the year filter, derived from the oldest/newest expense. */
+export async function fetchExpenseYears(): Promise<number[]> {
+  const [oldest, newest] = await Promise.all([
+    supabase.from('expenses').select('date').order('date', { ascending: true }).limit(1),
+    supabase.from('expenses').select('date').order('date', { ascending: false }).limit(1),
+  ]);
+  if (oldest.error) throw oldest.error;
+  if (newest.error) throw newest.error;
+  return buildYearRange(oldest.data?.[0]?.date, newest.data?.[0]?.date);
 }
 
 export async function insertExpense(expense: NewExpense & { user_id: string }): Promise<Expense> {

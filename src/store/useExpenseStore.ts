@@ -7,10 +7,13 @@ import { getCurrentMonthYear } from '../utils';
 
 interface ExpenseState {
   expenses: Expense[];
+  /** Years offered in the year filter, derived from the recorded data. */
+  years: number[];
   filters: ExpenseFilters;
   loading: boolean;
   error: string | null;
   fetchExpenses: () => Promise<void>;
+  fetchYears: () => Promise<void>;
   addExpense: (expense: NewExpense) => Promise<void>;
   bulkAddExpenses: (expenses: (NewExpense & { user_id: string })[]) => Promise<void>;
   updateExpense: (id: string, updates: Partial<NewExpense>) => Promise<void>;
@@ -26,6 +29,7 @@ export const useExpenseStore = create<ExpenseState>()(
   persist(
     (set, get) => ({
       expenses: [],
+      years: [],
       filters: { month, year, excludedCategoryIds: [], search: '' },
       loading: false,
       error: null,
@@ -37,6 +41,14 @@ export const useExpenseStore = create<ExpenseState>()(
           set({ expenses: data, loading: false });
         } catch (err) {
           set({ error: (err as { message: string }).message, loading: false });
+        }
+      },
+
+      fetchYears: async () => {
+        try {
+          set({ years: await expenseService.fetchExpenseYears() });
+        } catch {
+          // Non-critical: the page falls back to the years it can see locally.
         }
       },
 

@@ -5,14 +5,13 @@ import { useCategoryStore } from '../../store/useCategoryStore';
 import { useRecurringExpenseStore } from '../../store/useRecurringExpenseStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useTranslation } from '../../i18n';
-import { getMonthName, getDaysInMonth, exportToCSV } from '../../utils';
+import { getMonthName, getDaysInMonth, exportToCSV, ALL } from '../../utils';
 import type { Expense } from '../../types';
 
-export const YEARS  = Array.from({ length: 3 }, (_, i) => new Date().getFullYear() - i);
 export const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 export const useExpensesPage = () => {
-  const { expenses, loading, filters, fetchExpenses, deleteExpense, setFilters } = useExpenseStore();
+  const { expenses, years, loading, filters, fetchExpenses, fetchYears, deleteExpense, setFilters } = useExpenseStore();
   const { categories, fetchCategories } = useCategoryStore();
   const { recurring, fetchRecurring } = useRecurringExpenseStore();
   const { t } = useTranslation();
@@ -24,15 +23,34 @@ export const useExpensesPage = () => {
   const [applying, setApplying]       = useState(false);
 
   useEffect(() => { fetchCategories(); }, [fetchCategories]);
-  // Category exclusion is applied client-side, so we only refetch on month/year.
-  useEffect(() => { fetchExpenses(); }, [filters.month, filters.year, fetchExpenses]);
+  // Category exclusion is applied client-side, so we only refetch on month/year —
+  // and under "All years" the query already ignores the month, so it stays one fetch.
+  const fetchKey = filters.year === ALL ? 'all' : `${filters.year}-${filters.month}`;
+  useEffect(() => { fetchExpenses(); }, [fetchKey, fetchExpenses]);
   useEffect(() => { fetchRecurring();  }, [fetchRecurring]);
+  useEffect(() => { fetchYears(); }, [fetchYears]);
+
+  /**
+   * Years for the filter: those the DB reports, plus any seen in the loaded
+   * rows (a just-added expense in a new year) and the selected one, so the
+   * dropdown is never showing a value it does not list.
+   */
+  const yearOptions = useMemo(() => {
+    const set = new Set(years);
+    for (const e of expenses) set.add(Number(e.date.slice(0, 4)));
+    if (filters.year !== ALL) set.add(filters.year);
+    return [...set].sort((a, b) => b - a);
+  }, [years, expenses, filters.year]);
 
   const filtered = useMemo(() => {
     const excluded = new Set(filters.excludedCategoryIds);
     let result = excluded.size > 0
       ? expenses.filter((e) => !excluded.has(e.category_id))
       : expenses;
+    // "All years" fetches without date bounds, so the month narrowing happens here.
+    if (filters.year === ALL && filters.month !== ALL) {
+      result = result.filter((e) => Number(e.date.slice(5, 7)) === filters.month);
+    }
     if (filters.search) {
       const q = filters.search.toLowerCase();
       result = result.filter(
@@ -40,7 +58,7 @@ export const useExpensesPage = () => {
       );
     }
     return result;
-  }, [expenses, filters.search, filters.excludedCategoryIds]);
+  }, [expenses, filters.search, filters.excludedCategoryIds, filters.year, filters.month]);
 
   const toggleCategoryFilter = (id: string) => {
     const excluded = filters.excludedCategoryIds;
@@ -59,7 +77,9 @@ export const useExpensesPage = () => {
   );
 
   const pendingRecurring = useMemo(() => {
-    if (filters.month === 0) return [];
+    // Recurring expenses are applied to one concrete month, so an open-ended
+    // month or year filter has no month to apply them to.
+    if (filters.month === ALL || filters.year === ALL) return [];
     const monthPrefix = `${filters.year}-${String(filters.month).padStart(2, '0')}`;
     const applied = new Set(
       expenses
@@ -71,7 +91,10 @@ export const useExpensesPage = () => {
     );
   }, [recurring, expenses, filters.month, filters.year]);
 
-  const monthName = filters.month === 0 ? t('expenses.allMonths') : getMonthName(filters.month);
+  const monthName = filters.month === ALL ? t('expenses.allMonths') : getMonthName(filters.month);
+  const yearName  = filters.year === ALL ? t('expenses.allYears') : String(filters.year);
+  // "All months" alone reads better as just the year, so only the month is dropped.
+  const periodLabel = filters.month === ALL ? yearName : `${monthName} ${yearName}`;
 
   const handleDelete = async () => {
     if (!deleteId) return;
@@ -95,9 +118,10 @@ export const useExpensesPage = () => {
       category: e.category?.name ?? 'Unknown',
       amount: Number(e.amount),
     }));
-    const filename = filters.month === 0
-      ? `expenses-${filters.year}.csv`
-      : `expenses-${filters.year}-${String(filters.month).padStart(2, '0')}.csv`;
+    const period = filters.year === ALL ? 'all' : String(filters.year);
+    const filename = filters.month === ALL
+      ? `expenses-${period}.csv`
+      : `expenses-${period}-${String(filters.month).padStart(2, '0')}.csv`;
     exportToCSV(data, filename);
     toast.success(t('settings.exportSuccess', { count: data.length, filename }));
   };
@@ -128,14 +152,14 @@ export const useExpensesPage = () => {
   };
 
   return {
-    filtered, loading, filters, setFilters, categories,
+    filtered, loading, filters, setFilters, categories, yearOptions,
     toggleCategoryFilter, showAllCategories, hideAllCategories,
     deleteId, setDeleteId, deleting,
     editExpense, setEditExpense,
     addModalOpen, setAddModalOpen,
     applying,
     pendingRecurring,
-    monthName, total,
+    monthName, periodLabel, total,
     handleDelete, handleExport, handleApplyRecurring,
     t,
   };

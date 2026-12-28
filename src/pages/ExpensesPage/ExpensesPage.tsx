@@ -19,16 +19,16 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { CategoryFilterDropdown } from '../../components/CategoryFilterDropdown';
-import { useExpensesPage, YEARS, MONTHS } from './ExpensesPage.helper';
+import { useExpensesPage, MONTHS } from './ExpensesPage.helper';
 
 export const ExpensesPage = () => {
   const formatCurrency = useFormatCurrency();
   const {
-    filtered, loading, filters, setFilters, categories,
+    filtered, loading, filters, setFilters, categories, yearOptions,
     toggleCategoryFilter, showAllCategories, hideAllCategories,
     deleteId, setDeleteId, deleting,
     editExpense, setEditExpense, addModalOpen, setAddModalOpen, applying,
-    pendingRecurring, monthName, total,
+    pendingRecurring, monthName, periodLabel, total,
     handleDelete, handleExport, handleApplyRecurring, t,
   } = useExpensesPage();
 
@@ -38,7 +38,7 @@ export const ExpensesPage = () => {
         <div>
           <h1 className="text-2xl font-bold">{t('expenses.title')}</h1>
           <p className="text-muted-foreground mt-1">
-            {filters.month === 0 ? filters.year : `${monthName} ${filters.year}`}
+            {periodLabel}
             {filtered.length > 0 && ` · ${t('expenses.transactionCount', { count: filtered.length })}`}
           </p>
         </div>
@@ -113,7 +113,8 @@ export const ExpensesPage = () => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {YEARS.map((y) => (
+                  <SelectItem value="0">{t('expenses.allYears')}</SelectItem>
+                  {yearOptions.map((y) => (
                     <SelectItem key={y} value={String(y)}>{y}</SelectItem>
                   ))}
                 </SelectContent>
@@ -157,9 +158,7 @@ export const ExpensesPage = () => {
           message={
             filters.search || filters.excludedCategoryIds.length > 0
               ? t('expenses.noExpensesFiltered')
-              : filters.month === 0
-              ? t('expenses.noExpensesYear', { year: filters.year })
-              : t('expenses.noExpensesMonth', { month: monthName, year: filters.year })
+              : t('expenses.noExpensesPeriod', { period: periodLabel })
           }
           action={
             <Button onClick={() => setAddModalOpen(true)}>
