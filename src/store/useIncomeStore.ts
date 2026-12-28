@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import * as incomeService from '../services/incomeService';
 import { useAuthStore } from './useAuthStore';
 import type { Income, IncomeFilters, NewIncome } from '../types';
-import { getCurrentMonthYear } from '../utils';
+import { buildYearRange, getCurrentMonthYear } from '../utils';
 
 interface IncomeState {
   incomes: Income[];
@@ -29,7 +29,8 @@ export const useIncomeStore = create<IncomeState>()(
   persist(
     (set, get) => ({
       incomes: [],
-      years: [],
+      // Starts with this year and the next, so both are listed even if fetchYears fails.
+      years: buildYearRange(),
       filters: { month, year, excludedCategoryIds: [], search: '' },
       loading: false,
       error: null,
@@ -48,7 +49,7 @@ export const useIncomeStore = create<IncomeState>()(
         try {
           set({ years: await incomeService.fetchIncomeYears() });
         } catch {
-          // Non-critical: the page falls back to the years it can see locally.
+          // Non-critical: the list keeps this year and the next.
         }
       },
 

@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import * as expenseService from '../services/expenseService';
 import { useAuthStore } from './useAuthStore';
 import type { Expense, ExpenseFilters, NewExpense } from '../types';
-import { getCurrentMonthYear } from '../utils';
+import { buildYearRange, getCurrentMonthYear } from '../utils';
 
 interface ExpenseState {
   expenses: Expense[];
@@ -29,7 +29,8 @@ export const useExpenseStore = create<ExpenseState>()(
   persist(
     (set, get) => ({
       expenses: [],
-      years: [],
+      // Starts with this year and the next, so both are listed even if fetchYears fails.
+      years: buildYearRange(),
       filters: { month, year, excludedCategoryIds: [], search: '' },
       loading: false,
       error: null,
@@ -48,7 +49,7 @@ export const useExpenseStore = create<ExpenseState>()(
         try {
           set({ years: await expenseService.fetchExpenseYears() });
         } catch {
-          // Non-critical: the page falls back to the years it can see locally.
+          // Non-critical: the list keeps this year and the next.
         }
       },
 
